@@ -24,8 +24,8 @@ Options:
           Strip revert (and require) reason strings or add additional debugging information [default: default] [possible values: default, strip, debug, verboseDebug]
       --libraries <NAME=ADDRESS>
           Library addresses for linking, as `LibraryName=0xADDRESS`
-      --out-dir <OUT_DIR>
-          Directory to write output files
+  -o, --out-dir <OUT_DIR>
+          Directory to write output files [alias: --output-dir]
       --emit <EMIT>
           Comma separated list of types of output for the compiler to emit [possible values: abi, ast, bin, bin-runtime, hashes, ethdebug, ethdebug-runtime, ethdebug-resources, srcmap, srcmap-runtime]
       --standard-json

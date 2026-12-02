@@ -127,7 +127,12 @@ pub struct CompileOpts {
     pub libraries: Vec<LibraryAddress>,
 
     /// Directory to write output files.
-    #[cfg_attr(feature = "clap", arg(long, value_hint = ValueHint::DirPath))]
+    ///
+    /// Accepts the solc spellings `-o` and `--output-dir`.
+    #[cfg_attr(
+        feature = "clap",
+        arg(long, short = 'o', visible_alias = "output-dir", value_hint = ValueHint::DirPath)
+    )]
     pub out_dir: Option<PathBuf>,
     /// Comma separated list of types of output for the compiler to emit.
     ///
@@ -623,6 +628,25 @@ mod tests {
                 .unwrap();
         let error = opts.finish().unwrap_err().render().ansi().to_string();
         assert!(error.contains("Too many input files for --standard-json."));
+    }
+
+    #[test]
+    fn out_dir_accepts_solc_aliases() {
+        let expected = Some(std::path::PathBuf::from("/tmp/out"));
+
+        let mut opts =
+            CompileOpts::try_parse_from(["solar", "--out-dir", "/tmp/out", "a.sol"]).unwrap();
+        opts.finish().unwrap();
+        assert_eq!(opts.out_dir, expected);
+
+        let mut opts =
+            CompileOpts::try_parse_from(["solar", "--output-dir", "/tmp/out", "a.sol"]).unwrap();
+        opts.finish().unwrap();
+        assert_eq!(opts.out_dir, expected);
+
+        let mut opts = CompileOpts::try_parse_from(["solar", "-o", "/tmp/out", "a.sol"]).unwrap();
+        opts.finish().unwrap();
+        assert_eq!(opts.out_dir, expected);
     }
 
     #[test]
