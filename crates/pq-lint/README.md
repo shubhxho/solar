@@ -15,6 +15,7 @@ know what has to change if you move to a hash-based or lattice-based scheme.
 | --- | --- | --- |
 | `pq-ecrecover` | warning | calls to the `ecrecover` builtin (secp256k1 ECDSA) |
 | `pq-signature-library` | warning | calls into OpenZeppelin/Solady `ECDSA`, `SignatureChecker(Lib)`, `P256`, `WebAuthn` and `RSA` verify functions |
+| `pq-classical-precompile` | warning | low-level calls to ECRECOVER, BN254, KZG, BLS12-381 and P-256 precompiles |
 
 ## Use
 
@@ -36,3 +37,17 @@ compiler.enter(|c| {
 `pq-signature-library` matches on library and function names. A vendored copy that keeps the
 upstream names is caught; a renamed one is not. Hash helpers like `toEthSignedMessageHash` are
 left alone because hashing is fine.
+
+`pq-classical-precompile` flags `call`, `staticcall` and `delegatecall` on an address that
+constant-folds to one of these precompiles:
+
+| Address | Name | Introduced by |
+| --- | --- | --- |
+| `0x01` | ECRECOVER | Frontier |
+| `0x06`–`0x08` | ECADD, ECMUL, ECPAIRING (BN254) | EIP-196, EIP-197 |
+| `0x0a` | POINT_EVALUATION (KZG) | EIP-4844 |
+| `0x0b`–`0x11` | BLS12-381 operations | EIP-2537 |
+| `0x100` | P256VERIFY | EIP-7951 |
+
+The BN254 pairing is what most on-chain Groth16 and PLONK verifiers use, so those show up too.
+That is intended: the soundness of those proofs rests on discrete logs as well.
