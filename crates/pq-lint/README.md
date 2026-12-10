@@ -18,6 +18,24 @@ know what has to change if you move to a hash-based or lattice-based scheme.
 | `pq-classical-precompile` | warning | low-level calls to ECRECOVER, BN254, KZG, BLS12-381 and P-256 precompiles |
 | `pq-draft-precompile` | warning | calls to 0x12–0x14, which only draft ML-DSA precompile EIPs assign |
 
+## Turning lints off
+
+Per project, disable an ID in the config:
+
+```rust,ignore
+let mut config = PqLintConfig::new();
+config.disable("pq-classical-precompile")?; // unknown IDs are an error
+let suite = PqLintSuite::with_config(config);
+```
+
+Per call site, use a comment. With no list, every pq lint is silenced on that line.
+
+```solidity
+// pq-lint: disable-next-line(pq-ecrecover)
+address signer = ecrecover(digest, v, r, s);
+(bool ok, ) = address(0x08).staticcall(input); // pq-lint: disable-line
+```
+
 ## Use
 
 ```rust,ignore
