@@ -1,3 +1,4 @@
+use crate::precompiles::{self, classical_precompile, draft_pq_precompile};
 use solar_interface::diagnostics::Level;
 use solar_lint::{LateLintPass, Lint, LintContext};
 use solar_sema::{Gcx, builtins::Builtin, hir};
@@ -84,11 +85,29 @@ pub static SIGNATURE_LIBRARY: PqLint = PqLint {
                   could forge",
 };
 
+/// Low-level calls to elliptic-curve precompiles.
+pub static CLASSICAL_PRECOMPILE: PqLint = PqLint {
+    id: "pq-classical-precompile",
+    level: Level::Warning,
+    description: "this call reaches an elliptic-curve precompile that a large quantum computer \
+                  could break",
+};
+
+/// Calls to addresses that draft EIPs reserve for post-quantum signature verification.
+pub static DRAFT_PRECOMPILE: PqLint = PqLint {
+    id: "pq-draft-precompile",
+    level: Level::Warning,
+    description: "this call targets an address that only a draft EIP assigns to a post-quantum \
+                  precompile",
+};
+
 /// Every lint ID this crate can emit.
-pub static ALL_LINT_IDS: &[&str] = &[ECRECOVER.id, SIGNATURE_LIBRARY.id];
+pub static ALL_LINT_IDS: &[&str] =
+    &[ECRECOVER.id, SIGNATURE_LIBRARY.id, CLASSICAL_PRECOMPILE.id, DRAFT_PRECOMPILE.id];
 
 pub(crate) static ECRECOVER_IDS: &[&str] = &[ECRECOVER.id];
 pub(crate) static SIGNATURE_LIBRARY_IDS: &[&str] = &[SIGNATURE_LIBRARY.id];
+pub(crate) static PRECOMPILE_IDS: &[&str] = &[CLASSICAL_PRECOMPILE.id, DRAFT_PRECOMPILE.id];
 
 /// Flags direct calls to the `ecrecover` builtin.
 #[derive(Default)]
@@ -153,4 +172,82 @@ impl<'gcx> LateLintPass<'gcx> for SignatureLibraryPass {
             ),
         );
     }
+}
+
+/// Flags calls to a classical precompile or to a draft post-quantum precompile address, from
+/// Solidity (`address(N).staticcall(...)`) or from
+/// inline assembly (`staticcall(gas(), N, ...)`).
+#[derive(Default)]
+pub(crate) struct PrecompileCallPass;
+
+impl<'gcx> LateLintPass<'gcx> for PrecompileCallPass {
+    fn check_expr(
+        &mut self,
+        ctx: &LintContext<'_, '_>,
+        gcx: Gcx<'gcx>,
+        expr: &'gcx hir::Expr<'gcx>,
+    ) {
+        let hir::ExprKind::Call(callee, args, ..) = &expr.kind else { return };
+        let callee = callee.split_call_options().0;
+        let address = match gcx.resolved_builtin(callee) {
+            // `address(N).staticcall(...)`
+            Some(
+                Builtin::AddressCall | Builtin::AddressStaticcall | Builtin::AddressDelegatecall,
+            ) => {
+                let hir::ExprKind::Member(target, _) = callee.kind else { return };
+                const_address(gcx, target)
+            }
+            // `staticcall(gas(), N, ...)` in inline assembly: the address is the second argument.
+            Some(
+                Builtin::YulCall
+                | Builtin::YulStaticcall
+                | Builtin::YulDelegatecall
+                | Builtin::YulCallcode,
+            ) => {
+                let hir::CallArgsKind::Unnamed(args) = args.kind else { return };
+                args.get(1).and_then(|arg| const_address(gcx, arg))
+            }
+            _ => return,
+        };
+        let Some(address) = address else { return };
+        if let Some(draft) = draft_pq_precompile(address) {
+            ctx.emit_with_msg(
+                &DRAFT_PRECOMPILE,
+                callee.span,
+                format!(
+                    "call to {:#04x}, which {} as a post-quantum verifier; no precompile is \
+                     deployed there on Ethereum mainnet, and a call to an empty account succeeds \
+                     with empty return data",
+                    draft.address, draft.proposed_by
+                ),
+            );
+            return;
+        }
+        let Some(p) = classical_precompile(address) else { return };
+        ctx.emit_with_msg(
+            &CLASSICAL_PRECOMPILE,
+            callee.span,
+            format!(
+                "call to precompile {:#04x} ({}, {}): {} is not quantum-safe",
+                p.address,
+                p.name,
+                precompiles::origin(p),
+                p.what
+            ),
+        );
+    }
+}
+
+/// Evaluates `expr` to a constant address that fits in 64 bits.
+///
+/// Yul number literals are matched directly; anything else goes through the constant evaluator,
+/// which also folds `address(uint160(N))` and `constant` variables.
+pub(crate) fn const_address(gcx: Gcx<'_>, expr: &hir::Expr<'_>) -> Option<u64> {
+    let expr = expr.peel_parens();
+    let word = match expr.kind {
+        hir::ExprKind::Lit(hir::Lit { kind: solar_sema::ast::LitKind::Number(n), .. }) => *n,
+        _ => gcx.const_eval().eval_expr(expr).ok()?.as_word()?,
+    };
+    let limbs = word.as_limbs();
+    (limbs[1..] == [0, 0, 0]).then_some(limbs[0])
 }
