@@ -1,0 +1,49 @@
+name: pq-lint
+
+# Experimental: builds `solar` and runs the post-quantum lints on vendored real-world code, so a
+# change that breaks the subcommand or the SARIF output shows up here. The SARIF logs are kept as
+# artifacts and not uploaded to code scanning, because the findings are in third-party test data.
+
+permissions: {}
+
+on:
+  pull_request:
+    paths:
+      - "crates/pq-lint/**"
+      - "crates/cli/**"
+      - ".github/workflows/pq-lint.yml"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  pq-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test -p solar-pq-lint
+      - run: cargo clippy -p solar-pq-lint -p solar-cli --all-targets -- -D warnings
+      - run: cargo build -p solar-compiler --bin solar
+      - name: Lint vendored Solady and Seaport
+        run: |
+          mkdir -p sarif
+          for f in Solady Seaport; do
+            ./target/debug/solar pq-lint --format sarif "testdata/$f.sol" > "sarif/$f.sarif"
+            echo "$f: $(jq '.runs[0].results | length' "sarif/$f.sarif") findings"
+          done
+          # Both files verify ECDSA, so an empty report means the lints stopped working.
+          for f in sarif/*.sarif; do
+            test "$(jq '.runs[0].results | length' "$f")" -gt 0
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pq-lint-sarif
+          path: sarif/
