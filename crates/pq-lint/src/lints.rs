@@ -1,3 +1,4 @@
+use crate::precompiles::{self, classical_precompile};
 use solar_interface::diagnostics::Level;
 use solar_lint::{LateLintPass, Lint, LintContext};
 use solar_sema::{Gcx, builtins::Builtin, hir};
@@ -84,11 +85,20 @@ pub static SIGNATURE_LIBRARY: PqLint = PqLint {
                   could forge",
 };
 
+/// Low-level calls to elliptic-curve precompiles.
+pub static CLASSICAL_PRECOMPILE: PqLint = PqLint {
+    id: "pq-classical-precompile",
+    level: Level::Warning,
+    description: "this call reaches an elliptic-curve precompile that a large quantum computer \
+                  could break",
+};
+
 /// Every lint ID this crate can emit.
-pub static ALL_LINT_IDS: &[&str] = &[ECRECOVER.id, SIGNATURE_LIBRARY.id];
+pub static ALL_LINT_IDS: &[&str] = &[ECRECOVER.id, SIGNATURE_LIBRARY.id, CLASSICAL_PRECOMPILE.id];
 
 pub(crate) static ECRECOVER_IDS: &[&str] = &[ECRECOVER.id];
 pub(crate) static SIGNATURE_LIBRARY_IDS: &[&str] = &[SIGNATURE_LIBRARY.id];
+pub(crate) static CLASSICAL_PRECOMPILE_IDS: &[&str] = &[CLASSICAL_PRECOMPILE.id];
 
 /// Flags direct calls to the `ecrecover` builtin.
 #[derive(Default)]
@@ -153,4 +163,47 @@ impl<'gcx> LateLintPass<'gcx> for SignatureLibraryPass {
             ),
         );
     }
+}
+
+/// Flags `address(N).call/staticcall/delegatecall(...)` where `N` is a classical precompile.
+#[derive(Default)]
+pub(crate) struct ClassicalPrecompilePass;
+
+impl<'gcx> LateLintPass<'gcx> for ClassicalPrecompilePass {
+    fn check_expr(
+        &mut self,
+        ctx: &LintContext<'_, '_>,
+        gcx: Gcx<'gcx>,
+        expr: &'gcx hir::Expr<'gcx>,
+    ) {
+        let hir::ExprKind::Call(callee, ..) = &expr.kind else { return };
+        let callee = callee.split_call_options().0;
+        let hir::ExprKind::Member(target, _) = callee.kind else { return };
+        if !matches!(
+            gcx.resolved_builtin(callee),
+            Some(Builtin::AddressCall | Builtin::AddressStaticcall | Builtin::AddressDelegatecall)
+        ) {
+            return;
+        }
+        let Some(address) = const_address(gcx, target) else { return };
+        let Some(p) = classical_precompile(address) else { return };
+        ctx.emit_with_msg(
+            &CLASSICAL_PRECOMPILE,
+            callee.span,
+            format!(
+                "call to precompile {:#04x} ({}, {}): {} is not quantum-safe",
+                p.address,
+                p.name,
+                precompiles::origin(p),
+                p.what
+            ),
+        );
+    }
+}
+
+/// Evaluates `expr` to a constant address that fits in 64 bits.
+pub(crate) fn const_address(gcx: Gcx<'_>, expr: &hir::Expr<'_>) -> Option<u64> {
+    let word = gcx.const_eval().eval_expr(expr).ok()?.as_word()?;
+    let limbs = word.as_limbs();
+    (limbs[1..] == [0, 0, 0]).then_some(limbs[0])
 }
