@@ -101,6 +101,10 @@ pub static DRAFT_PRECOMPILE: PqLint = PqLint {
                   precompile",
 };
 
+/// Every lint this crate can emit.
+pub static ALL_LINTS: &[&PqLint] =
+    &[&ECRECOVER, &SIGNATURE_LIBRARY, &CLASSICAL_PRECOMPILE, &DRAFT_PRECOMPILE];
+
 /// Every lint ID this crate can emit.
 pub static ALL_LINT_IDS: &[&str] =
     &[ECRECOVER.id, SIGNATURE_LIBRARY.id, CLASSICAL_PRECOMPILE.id, DRAFT_PRECOMPILE.id];

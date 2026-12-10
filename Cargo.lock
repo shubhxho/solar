@@ -4868,6 +4868,7 @@ dependencies = [
 name = "solar-pq-lint"
 version = "0.3.1"
 dependencies = [
+ "serde_json",
  "solar-interface",
  "solar-lint",
  "solar-sema",
