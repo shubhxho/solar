@@ -1,4 +1,5 @@
 mod classical_precompile;
+mod draft_precompile;
 mod ecrecover;
 mod signature_library;
 

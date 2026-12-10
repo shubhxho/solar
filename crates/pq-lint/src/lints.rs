@@ -1,4 +1,4 @@
-use crate::precompiles::{self, classical_precompile};
+use crate::precompiles::{self, classical_precompile, draft_pq_precompile};
 use solar_interface::diagnostics::Level;
 use solar_lint::{LateLintPass, Lint, LintContext};
 use solar_sema::{Gcx, builtins::Builtin, hir};
@@ -93,12 +93,21 @@ pub static CLASSICAL_PRECOMPILE: PqLint = PqLint {
                   could break",
 };
 
+/// Calls to addresses that draft EIPs reserve for post-quantum signature verification.
+pub static DRAFT_PRECOMPILE: PqLint = PqLint {
+    id: "pq-draft-precompile",
+    level: Level::Warning,
+    description: "this call targets an address that only a draft EIP assigns to a post-quantum \
+                  precompile",
+};
+
 /// Every lint ID this crate can emit.
-pub static ALL_LINT_IDS: &[&str] = &[ECRECOVER.id, SIGNATURE_LIBRARY.id, CLASSICAL_PRECOMPILE.id];
+pub static ALL_LINT_IDS: &[&str] =
+    &[ECRECOVER.id, SIGNATURE_LIBRARY.id, CLASSICAL_PRECOMPILE.id, DRAFT_PRECOMPILE.id];
 
 pub(crate) static ECRECOVER_IDS: &[&str] = &[ECRECOVER.id];
 pub(crate) static SIGNATURE_LIBRARY_IDS: &[&str] = &[SIGNATURE_LIBRARY.id];
-pub(crate) static CLASSICAL_PRECOMPILE_IDS: &[&str] = &[CLASSICAL_PRECOMPILE.id];
+pub(crate) static PRECOMPILE_IDS: &[&str] = &[CLASSICAL_PRECOMPILE.id, DRAFT_PRECOMPILE.id];
 
 /// Flags direct calls to the `ecrecover` builtin.
 #[derive(Default)]
@@ -165,12 +174,13 @@ impl<'gcx> LateLintPass<'gcx> for SignatureLibraryPass {
     }
 }
 
-/// Flags calls to a classical precompile, from Solidity (`address(N).staticcall(...)`) or from
+/// Flags calls to a classical precompile or to a draft post-quantum precompile address, from
+/// Solidity (`address(N).staticcall(...)`) or from
 /// inline assembly (`staticcall(gas(), N, ...)`).
 #[derive(Default)]
-pub(crate) struct ClassicalPrecompilePass;
+pub(crate) struct PrecompileCallPass;
 
-impl<'gcx> LateLintPass<'gcx> for ClassicalPrecompilePass {
+impl<'gcx> LateLintPass<'gcx> for PrecompileCallPass {
     fn check_expr(
         &mut self,
         ctx: &LintContext<'_, '_>,
@@ -200,6 +210,19 @@ impl<'gcx> LateLintPass<'gcx> for ClassicalPrecompilePass {
             _ => return,
         };
         let Some(address) = address else { return };
+        if let Some(draft) = draft_pq_precompile(address) {
+            ctx.emit_with_msg(
+                &DRAFT_PRECOMPILE,
+                callee.span,
+                format!(
+                    "call to {:#04x}, which {} as a post-quantum verifier; no precompile is \
+                     deployed there on Ethereum mainnet, and a call to an empty account succeeds \
+                     with empty return data",
+                    draft.address, draft.proposed_by
+                ),
+            );
+            return;
+        }
         let Some(p) = classical_precompile(address) else { return };
         ctx.emit_with_msg(
             &CLASSICAL_PRECOMPILE,
