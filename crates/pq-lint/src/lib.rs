@@ -15,5 +15,8 @@ pub use lints::{
 
 pub mod precompiles;
 
+mod policy;
+pub use policy::{PqLintConfig, UnknownLint};
+
 mod suite;
 pub use suite::{AllowAll, PqLintSuite};
