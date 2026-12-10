@@ -1,6 +1,6 @@
 use crate::lints::{
-    CLASSICAL_PRECOMPILE_IDS, ClassicalPrecompilePass, ECRECOVER_IDS, EcrecoverPass,
-    SIGNATURE_LIBRARY_IDS, SignatureLibraryPass,
+    ECRECOVER_IDS, EcrecoverPass, PRECOMPILE_IDS, PrecompileCallPass, SIGNATURE_LIBRARY_IDS,
+    SignatureLibraryPass,
 };
 use solar_interface::Span;
 use solar_lint::{LintPolicy, LintRegistry, LintSource, LintSuite};
@@ -29,7 +29,7 @@ impl PqLintSuite {
         let mut registry = LintRegistry::new();
         registry.register_late_pass(ECRECOVER_IDS, EcrecoverPass::default);
         registry.register_late_pass(SIGNATURE_LIBRARY_IDS, SignatureLibraryPass::default);
-        registry.register_late_pass(CLASSICAL_PRECOMPILE_IDS, ClassicalPrecompilePass::default);
+        registry.register_late_pass(PRECOMPILE_IDS, PrecompileCallPass::default);
         Self { registry, policy }
     }
 }

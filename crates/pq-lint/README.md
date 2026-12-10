@@ -16,6 +16,7 @@ know what has to change if you move to a hash-based or lattice-based scheme.
 | `pq-ecrecover` | warning | calls to the `ecrecover` builtin (secp256k1 ECDSA) |
 | `pq-signature-library` | warning | calls into OpenZeppelin/Solady `ECDSA`, `SignatureChecker(Lib)`, `P256`, `WebAuthn` and `RSA` verify functions |
 | `pq-classical-precompile` | warning | low-level calls to ECRECOVER, BN254, KZG, BLS12-381 and P-256 precompiles |
+| `pq-draft-precompile` | warning | calls to 0x12–0x14, which only draft ML-DSA precompile EIPs assign |
 
 ## Use
 
@@ -56,3 +57,11 @@ The table:
 
 The BN254 pairing is what most on-chain Groth16 and PLONK verifiers use, so those show up too.
 That is intended: the soundness of those proofs rests on discrete logs as well.
+
+`pq-draft-precompile` exists because of how the EVM treats empty accounts. EIP-8051 and
+EIP-8355 are drafts that want to put ML-DSA verifiers at 0x12–0x14, and they do not agree on
+which parameter set goes where. Nothing is deployed there on mainnet, and neither EIP is in
+Glamsterdam. A `staticcall` to an address with no code succeeds and returns nothing, so a
+verifier written against a draft that only checks the success flag accepts every signature.
+If your target chain does ship one of these, check `returndatasize()` anyway and allow the lint
+for that call.

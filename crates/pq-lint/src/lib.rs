@@ -9,7 +9,9 @@
 //! [`solar_lint::run_lints`].
 
 mod lints;
-pub use lints::{ALL_LINT_IDS, CLASSICAL_PRECOMPILE, ECRECOVER, PqLint, SIGNATURE_LIBRARY};
+pub use lints::{
+    ALL_LINT_IDS, CLASSICAL_PRECOMPILE, DRAFT_PRECOMPILE, ECRECOVER, PqLint, SIGNATURE_LIBRARY,
+};
 
 pub mod precompiles;
 
