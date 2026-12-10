@@ -48,6 +48,13 @@ $ solar pq-lint --disable pq-classical-precompile --deny-warnings src/*.sol
 analyzed but stay quiet. `--deny-warnings` makes the command exit non-zero when anything fires,
 for CI.
 
+`--format sarif` prints a SARIF 2.1.0 log to stdout instead of the usual warnings, which GitHub
+code scanning (and most other dashboards) can ingest. Compile errors still go to stderr.
+
+```console
+$ solar pq-lint --format sarif src/*.sol > pq.sarif
+```
+
 ## Library use
 
 ```rust,ignore
