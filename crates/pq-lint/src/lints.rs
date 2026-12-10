@@ -165,7 +165,8 @@ impl<'gcx> LateLintPass<'gcx> for SignatureLibraryPass {
     }
 }
 
-/// Flags `address(N).call/staticcall/delegatecall(...)` where `N` is a classical precompile.
+/// Flags calls to a classical precompile, from Solidity (`address(N).staticcall(...)`) or from
+/// inline assembly (`staticcall(gas(), N, ...)`).
 #[derive(Default)]
 pub(crate) struct ClassicalPrecompilePass;
 
@@ -176,16 +177,29 @@ impl<'gcx> LateLintPass<'gcx> for ClassicalPrecompilePass {
         gcx: Gcx<'gcx>,
         expr: &'gcx hir::Expr<'gcx>,
     ) {
-        let hir::ExprKind::Call(callee, ..) = &expr.kind else { return };
+        let hir::ExprKind::Call(callee, args, ..) = &expr.kind else { return };
         let callee = callee.split_call_options().0;
-        let hir::ExprKind::Member(target, _) = callee.kind else { return };
-        if !matches!(
-            gcx.resolved_builtin(callee),
-            Some(Builtin::AddressCall | Builtin::AddressStaticcall | Builtin::AddressDelegatecall)
-        ) {
-            return;
-        }
-        let Some(address) = const_address(gcx, target) else { return };
+        let address = match gcx.resolved_builtin(callee) {
+            // `address(N).staticcall(...)`
+            Some(
+                Builtin::AddressCall | Builtin::AddressStaticcall | Builtin::AddressDelegatecall,
+            ) => {
+                let hir::ExprKind::Member(target, _) = callee.kind else { return };
+                const_address(gcx, target)
+            }
+            // `staticcall(gas(), N, ...)` in inline assembly: the address is the second argument.
+            Some(
+                Builtin::YulCall
+                | Builtin::YulStaticcall
+                | Builtin::YulDelegatecall
+                | Builtin::YulCallcode,
+            ) => {
+                let hir::CallArgsKind::Unnamed(args) = args.kind else { return };
+                args.get(1).and_then(|arg| const_address(gcx, arg))
+            }
+            _ => return,
+        };
+        let Some(address) = address else { return };
         let Some(p) = classical_precompile(address) else { return };
         ctx.emit_with_msg(
             &CLASSICAL_PRECOMPILE,
@@ -202,8 +216,15 @@ impl<'gcx> LateLintPass<'gcx> for ClassicalPrecompilePass {
 }
 
 /// Evaluates `expr` to a constant address that fits in 64 bits.
+///
+/// Yul number literals are matched directly; anything else goes through the constant evaluator,
+/// which also folds `address(uint160(N))` and `constant` variables.
 pub(crate) fn const_address(gcx: Gcx<'_>, expr: &hir::Expr<'_>) -> Option<u64> {
-    let word = gcx.const_eval().eval_expr(expr).ok()?.as_word()?;
+    let expr = expr.peel_parens();
+    let word = match expr.kind {
+        hir::ExprKind::Lit(hir::Lit { kind: solar_sema::ast::LitKind::Number(n), .. }) => *n,
+        _ => gcx.const_eval().eval_expr(expr).ok()?.as_word()?,
+    };
     let limbs = word.as_limbs();
     (limbs[1..] == [0, 0, 0]).then_some(limbs[0])
 }
