@@ -77,3 +77,49 @@ fn unknown_lint_is_an_error() {
     assert!(!output.status.success());
     assert!(stderr.contains("unknown post-quantum lint `pq-nope`"), "{stderr}");
 }
+
+#[test]
+fn sarif_report_on_stdout() {
+    let dir = project();
+    let output = Command::new(SOLAR)
+        .current_dir(dir.path())
+        .args(["pq-lint", "--format", "sarif", "Wallet.sol"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    // The finding moves to the report instead of stderr.
+    assert!(!stderr.contains("warning[pq-ecrecover]"), "{stderr}");
+
+    let log: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(log["version"], "2.1.0");
+    let run = &log["runs"][0];
+    assert_eq!(run["tool"]["driver"]["name"], "solar-pq-lint");
+    let rules = run["tool"]["driver"]["rules"].as_array().unwrap();
+    assert!(rules.iter().any(|r| r["id"] == "pq-draft-precompile"));
+
+    let results = run["results"].as_array().unwrap();
+    assert_eq!(results.len(), 1, "{results:#?}");
+    let result = &results[0];
+    assert_eq!(result["ruleId"], "pq-ecrecover");
+    assert_eq!(rules[result["ruleIndex"].as_u64().unwrap() as usize]["id"], "pq-ecrecover");
+    assert_eq!(result["level"], "warning");
+    let location = &result["locations"][0]["physicalLocation"];
+    assert_eq!(location["artifactLocation"]["uri"], "Wallet.sol");
+    assert_eq!(location["region"]["startLine"], 6);
+    assert_eq!(location["region"]["startColumn"], 16);
+    assert_eq!(location["region"]["endColumn"], 25);
+}
+
+#[test]
+fn sarif_report_with_no_findings() {
+    let dir = project();
+    let output = Command::new(SOLAR)
+        .current_dir(dir.path())
+        .args(["pq-lint", "--format", "sarif", "--disable", "pq-ecrecover", "Wallet.sol"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let log: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(log["runs"][0]["results"].as_array().unwrap().len(), 0);
+}
