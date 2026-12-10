@@ -14,6 +14,7 @@ know what has to change if you move to a hash-based or lattice-based scheme.
 | ID | Level | Flags |
 | --- | --- | --- |
 | `pq-ecrecover` | warning | calls to the `ecrecover` builtin (secp256k1 ECDSA) |
+| `pq-signature-library` | warning | calls into OpenZeppelin/Solady `ECDSA`, `SignatureChecker(Lib)`, `P256`, `WebAuthn` and `RSA` verify functions |
 
 ## Use
 
@@ -31,3 +32,7 @@ compiler.enter(|c| {
     })
 })?;
 ```
+
+`pq-signature-library` matches on library and function names. A vendored copy that keeps the
+upstream names is caught; a renamed one is not. Hash helpers like `toEthSignedMessageHash` are
+left alone because hashing is fine.

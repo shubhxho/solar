@@ -9,7 +9,7 @@
 //! [`solar_lint::run_lints`].
 
 mod lints;
-pub use lints::{ALL_LINT_IDS, ECRECOVER, PqLint};
+pub use lints::{ALL_LINT_IDS, ECRECOVER, PqLint, SIGNATURE_LIBRARY};
 
 mod suite;
 pub use suite::{AllowAll, PqLintSuite};
