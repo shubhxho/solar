@@ -39,7 +39,12 @@ upstream names is caught; a renamed one is not. Hash helpers like `toEthSignedMe
 left alone because hashing is fine.
 
 `pq-classical-precompile` flags `call`, `staticcall` and `delegatecall` on an address that
-constant-folds to one of these precompiles:
+constant-folds to one of these precompiles. It covers both Solidity member calls and the Yul
+`call`/`staticcall`/`delegatecall`/`callcode` builtins inside `assembly` blocks, which is how
+most gas-optimized verifiers reach them. An address that only exists at runtime (loaded from
+storage or calldata) is not tracked.
+
+The table:
 
 | Address | Name | Introduced by |
 | --- | --- | --- |
