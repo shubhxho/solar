@@ -24,4 +24,19 @@ pub(crate) enum Subcommands {
     /// Start the language server.
     #[cfg(feature = "lsp")]
     Lsp(LspArgs),
+    /// Report code that trusts quantum-vulnerable signatures (experimental).
+    PqLint(PqLintArgs),
+}
+
+/// Arguments for `solar pq-lint`.
+#[derive(clap::Args)]
+pub(crate) struct PqLintArgs {
+    /// Disable a lint by ID. Can be repeated.
+    #[arg(long = "disable", value_name = "ID")]
+    pub(crate) disable: Vec<String>,
+    /// Exit with an error if any lint fires.
+    #[arg(long)]
+    pub(crate) deny_warnings: bool,
+    #[command(flatten)]
+    pub(crate) compile: CompileOpts,
 }
