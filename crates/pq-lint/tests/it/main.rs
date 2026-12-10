@@ -1,6 +1,7 @@
 mod classical_precompile;
 mod draft_precompile;
 mod ecrecover;
+mod examples;
 mod policy;
 mod sarif;
 mod signature_library;

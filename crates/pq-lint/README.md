@@ -18,6 +18,16 @@ know what has to change if you move to a hash-based or lattice-based scheme.
 | `pq-classical-precompile` | warning | low-level calls to ECRECOVER, BN254, KZG, BLS12-381 and P-256 precompiles |
 | `pq-draft-precompile` | warning | calls to 0x12–0x14, which only draft ML-DSA precompile EIPs assign |
 
+## What a fix can look like
+
+There is no post-quantum signature precompile on mainnet, so today the options are hash-based
+schemes verified in plain EVM code, or keeping ECDSA and planning a key-rotation path.
+[`tests/ui/codegen/run-call/pq/lamport_keccak.sol`](../../tests/ui/codegen/run-call/pq/lamport_keccak.sol)
+is a small Lamport one-time signature verifier over keccak256. It passes these lints, and it runs
+as a codegen test, so Solar actually executes sign/verify round trips and forgery checks on it.
+Lamport keys are single use and the signature is 16 KiB of calldata, so treat it as a teaching
+example rather than something to deploy; real designs use WOTS+, XMSS or SPHINCS+ style trees.
+
 ## Turning lints off
 
 Per project, disable an ID in the config:
