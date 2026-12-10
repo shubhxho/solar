@@ -46,3 +46,46 @@ fn table_is_sorted_and_unique() {
     assert_eq!(classical_precompile(0x0f).unwrap().name, "BLS12_PAIRING_CHECK");
     assert!(classical_precompile(0x02).is_none());
 }
+
+#[test]
+fn flags_inline_assembly_calls() {
+    let out = lint(
+        r#"
+contract Groth16 {
+    function pair(bytes memory input) internal view returns (bool ok) {
+        assembly {
+            ok := staticcall(gas(), 0x08, add(input, 0x20), mload(input), 0x00, 0x20)
+            ok := and(ok, staticcall(gas(), 7, 0, 0x60, 0, 0x40))
+        }
+    }
+    function bls(bytes memory input) internal returns (bool ok) {
+        assembly ("memory-safe") {
+            ok := call(gas(), 0x0f, 0, add(input, 0x20), mload(input), 0, 0x20)
+        }
+    }
+}
+"#,
+    );
+    assert_eq!(ids(&out), ["pq-classical-precompile"; 3], "{out}");
+    assert!(out.contains("0x08 (ECPAIRING"), "{out}");
+    assert!(out.contains("0x07 (ECMUL"), "{out}");
+    assert!(out.contains("0x0f (BLS12_PAIRING_CHECK"), "{out}");
+}
+
+#[test]
+fn ignores_assembly_hash_calls_and_dynamic_targets() {
+    let out = lint(
+        r#"
+contract C {
+    function f(address target) internal view returns (bool ok) {
+        assembly {
+            ok := staticcall(gas(), 0x02, 0, 0x40, 0, 0x20)
+            ok := staticcall(gas(), target, 0, 0, 0, 0)
+            ok := staticcall(gas(), sload(0), 0, 0, 0, 0)
+        }
+    }
+}
+"#,
+    );
+    assert!(ids(&out).is_empty(), "{out}");
+}
