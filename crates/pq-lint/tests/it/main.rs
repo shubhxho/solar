@@ -1,4 +1,5 @@
 mod ecrecover;
+mod signature_library;
 
 use solar_interface::{ColorChoice, Session};
 use solar_lint::{LintRunContext, run_lints};

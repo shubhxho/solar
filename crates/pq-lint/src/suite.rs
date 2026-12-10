@@ -1,4 +1,4 @@
-use crate::lints::{ECRECOVER_IDS, EcrecoverPass};
+use crate::lints::{ECRECOVER_IDS, EcrecoverPass, SIGNATURE_LIBRARY_IDS, SignatureLibraryPass};
 use solar_interface::Span;
 use solar_lint::{LintPolicy, LintRegistry, LintSource, LintSuite};
 use std::sync::Arc;
@@ -25,6 +25,7 @@ impl PqLintSuite {
     pub fn with_policy(policy: Arc<dyn LintPolicy>) -> Self {
         let mut registry = LintRegistry::new();
         registry.register_late_pass(ECRECOVER_IDS, EcrecoverPass::default);
+        registry.register_late_pass(SIGNATURE_LIBRARY_IDS, SignatureLibraryPass::default);
         Self { registry, policy }
     }
 }

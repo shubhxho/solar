@@ -2,6 +2,46 @@ use solar_interface::diagnostics::Level;
 use solar_lint::{LateLintPass, Lint, LintContext};
 use solar_sema::{Gcx, builtins::Builtin, hir};
 
+/// A known signature library: its name, the functions that verify signatures, and the scheme.
+struct KnownLibrary {
+    name: &'static str,
+    functions: &'static [&'static str],
+    scheme: &'static str,
+}
+
+/// Libraries from OpenZeppelin Contracts and Solady that wrap classical signature checks.
+///
+/// Matching is by library and function name, so a vendored or renamed copy is only caught if it
+/// keeps the original names. Hash helpers such as `toEthSignedMessageHash` are not listed.
+static KNOWN_LIBRARIES: &[KnownLibrary] = &[
+    KnownLibrary {
+        name: "ECDSA",
+        functions: &["recover", "tryRecover", "recoverCalldata", "tryRecoverCalldata"],
+        scheme: "secp256k1 ECDSA",
+    },
+    KnownLibrary {
+        name: "SignatureChecker",
+        functions: &["isValidSignatureNow", "isValidSignatureNowCalldata"],
+        scheme: "secp256k1 ECDSA (or whatever an ERC-1271 wallet uses)",
+    },
+    KnownLibrary {
+        name: "SignatureCheckerLib",
+        functions: &["isValidSignatureNow", "isValidSignatureNowCalldata"],
+        scheme: "secp256k1 ECDSA (or whatever an ERC-1271 wallet uses)",
+    },
+    KnownLibrary {
+        name: "P256",
+        functions: &["verify", "verifySolidity", "verifyNative", "recovery", "verifySignature"],
+        scheme: "secp256r1 (P-256) ECDSA",
+    },
+    KnownLibrary {
+        name: "WebAuthn",
+        functions: &["verify", "tryDecodeAuth"],
+        scheme: "P-256 WebAuthn",
+    },
+    KnownLibrary { name: "RSA", functions: &["pkcs1Sha256"], scheme: "RSA PKCS#1 v1.5" },
+];
+
 /// Static description of one post-quantum lint.
 #[derive(Debug)]
 pub struct PqLint {
@@ -36,10 +76,19 @@ pub static ECRECOVER: PqLint = PqLint {
                   could forge",
 };
 
+/// Calls into well-known elliptic-curve or RSA signature libraries.
+pub static SIGNATURE_LIBRARY: PqLint = PqLint {
+    id: "pq-signature-library",
+    level: Level::Warning,
+    description: "this library call verifies a signature scheme that a large quantum computer \
+                  could forge",
+};
+
 /// Every lint ID this crate can emit.
-pub static ALL_LINT_IDS: &[&str] = &[ECRECOVER.id];
+pub static ALL_LINT_IDS: &[&str] = &[ECRECOVER.id, SIGNATURE_LIBRARY.id];
 
 pub(crate) static ECRECOVER_IDS: &[&str] = &[ECRECOVER.id];
+pub(crate) static SIGNATURE_LIBRARY_IDS: &[&str] = &[SIGNATURE_LIBRARY.id];
 
 /// Flags direct calls to the `ecrecover` builtin.
 #[derive(Default)]
@@ -63,4 +112,45 @@ impl<'gcx> LateLintPass<'gcx> for EcrecoverPass {
 pub(crate) fn is_builtin(expr: &hir::Expr<'_>, builtin: Builtin) -> bool {
     let hir::ExprKind::Ident(res) = expr.peel_parens().kind else { return false };
     res.iter().any(|res| matches!(res, hir::Res::Builtin(b) if *b == builtin))
+}
+
+/// Flags calls to functions of well-known signature libraries, including `using for` calls.
+#[derive(Default)]
+pub(crate) struct SignatureLibraryPass;
+
+impl<'gcx> LateLintPass<'gcx> for SignatureLibraryPass {
+    fn check_expr(
+        &mut self,
+        ctx: &LintContext<'_, '_>,
+        gcx: Gcx<'gcx>,
+        expr: &'gcx hir::Expr<'gcx>,
+    ) {
+        let hir::ExprKind::Call(callee, ..) = &expr.kind else { return };
+        let Some(function) = gcx.resolved_call(expr).and_then(|c| c.res.as_function()) else {
+            return;
+        };
+        let function = gcx.hir.function(function);
+        let (Some(name), Some(contract)) = (function.name, function.contract) else { return };
+        let contract = gcx.hir.contract(contract);
+        if !contract.kind.is_library() {
+            return;
+        }
+        let library = contract.name.as_str();
+        let name = name.as_str();
+        let Some(known) = KNOWN_LIBRARIES
+            .iter()
+            .find(|known| known.name == library && known.functions.contains(&name))
+        else {
+            return;
+        };
+        ctx.emit_with_msg(
+            &SIGNATURE_LIBRARY,
+            callee.span,
+            format!(
+                "`{library}.{name}` checks a {} signature, which a large quantum computer could \
+                 forge",
+                known.scheme
+            ),
+        );
+    }
 }
