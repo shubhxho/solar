@@ -89,6 +89,42 @@ pub fn classical_precompile(address: u64) -> Option<&'static ClassicalPrecompile
     CLASSICAL_PRECOMPILES.iter().find(|p| p.address == address)
 }
 
+/// An address that a draft EIP proposes for post-quantum signature verification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DraftPqPrecompile {
+    /// Proposed address.
+    pub address: u64,
+    /// Which drafts propose it, and for what.
+    pub proposed_by: &'static str,
+}
+
+/// Addresses claimed by draft post-quantum precompile EIPs.
+///
+/// None of these is scheduled for a mainnet fork: EIP-8051 was not picked for Glamsterdam, and
+/// the drafts disagree with each other about what lives at 0x12 and 0x13. EIP-8052 (Falcon)
+/// leaves its addresses TBD, so it has no entry. Re-check this table when a fork schedules one.
+pub static DRAFT_PQ_PRECOMPILES: &[DraftPqPrecompile] = &[
+    DraftPqPrecompile {
+        address: 0x12,
+        proposed_by: "EIP-8051 (draft) proposes for VERIFY_MLDSA and EIP-8355 (draft) for \
+                      VERIFY_MLDSA44",
+    },
+    DraftPqPrecompile {
+        address: 0x13,
+        proposed_by: "EIP-8051 (draft) proposes for VERIFY_MLDSA_ETH and EIP-8355 (draft) for \
+                      VERIFY_MLDSA65",
+    },
+    DraftPqPrecompile {
+        address: 0x14,
+        proposed_by: "EIP-8355 (draft) proposes for VERIFY_MLDSA87",
+    },
+];
+
+/// Looks up a draft post-quantum precompile by address.
+pub fn draft_pq_precompile(address: u64) -> Option<&'static DraftPqPrecompile> {
+    DRAFT_PQ_PRECOMPILES.iter().find(|p| p.address == address)
+}
+
 /// Formats where a precompile came from, for diagnostics.
 pub(crate) fn origin(p: &ClassicalPrecompile) -> String {
     if p.eip == 0 { "Frontier".to_owned() } else { format!("EIP-{}", p.eip) }
