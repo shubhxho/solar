@@ -36,7 +36,19 @@ address signer = ecrecover(digest, v, r, s);
 (bool ok, ) = address(0x08).staticcall(input); // pq-lint: disable-line
 ```
 
-## Use
+## Command line
+
+```console
+$ solar pq-lint src/Wallet.sol
+$ solar pq-lint --disable pq-classical-precompile --deny-warnings src/*.sol
+```
+
+`pq-lint` takes the same options as a normal compile (remappings, `--base-path`,
+`--include-path`, ...). Only files named on the command line are reported on; their imports are
+analyzed but stay quiet. `--deny-warnings` makes the command exit non-zero when anything fires,
+for CI.
+
+## Library use
 
 ```rust,ignore
 use solar_lint::{LintRunContext, run_lints};

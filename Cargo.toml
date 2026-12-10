@@ -130,6 +130,7 @@ solar-evmir-interpreter = { version = "=0.3.1", path = "crates/evmir-interpreter
 solar-interface = { version = "=0.3.1", path = "crates/interface", default-features = false }
 solar-ir = { version = "=0.3.1", path = "crates/ir", default-features = false }
 solar-lint = { version = "=0.3.1", path = "crates/lint", default-features = false }
+solar-pq-lint = { version = "=0.3.1", path = "crates/pq-lint", default-features = false }
 solar-lsp = { version = "=0.3.1", path = "crates/lsp", default-features = false }
 solar-macros = { version = "=0.3.1", path = "crates/macros", default-features = false }
 solar-mir = { version = "=0.3.1", path = "crates/mir", default-features = false }

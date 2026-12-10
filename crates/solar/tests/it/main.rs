@@ -18,6 +18,9 @@ mod optimize_tags;
 mod paths;
 
 #[cfg(feature = "cli")]
+mod pq_lint;
+
+#[cfg(feature = "cli")]
 mod standard_json;
 
 #[cfg(feature = "cli")]

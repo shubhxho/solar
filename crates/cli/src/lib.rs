@@ -66,5 +66,9 @@ where
     args.compile.finish()?;
     // The process exits right after compiling, so skip freeing the compiler.
     args.compile.unstable.forget_gcx = true;
+    if let Some(args::Subcommands::PqLint(pq)) = &mut args.commands {
+        pq.compile.finish()?;
+        pq.compile.unstable.forget_gcx = true;
+    }
     Ok(args)
 }
