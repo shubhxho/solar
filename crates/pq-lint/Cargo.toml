@@ -1,7 +1,6 @@
 [package]
 name = "solar-pq-lint"
 description = "Experimental lints that flag quantum-vulnerable signature checks in Solidity"
-publish = false
 
 version.workspace = true
 authors.workspace = true

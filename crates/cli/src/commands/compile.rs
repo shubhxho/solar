@@ -26,35 +26,7 @@ pub fn run_compiler_args(mut opts: CompileOpts) -> Result {
 }
 
 fn run_default(compiler: &mut CompilerRef<'_>) -> Result {
-    let control_flow = run_pipeline(
-        compiler,
-        |pcx| {
-            // Partition arguments into three categories:
-            // - `stdin`: `-`, occurrences after the first are ignored
-            // - remappings: `[context:]prefix=path`, already parsed as part of `CompileOpts`
-            // - paths: everything else
-            let mut seen_stdin = false;
-            let mut paths = Vec::new();
-            for arg in pcx.sess.opts.input.clone() {
-                if arg == "-" {
-                    if !seen_stdin {
-                        pcx.load_stdin()?;
-                    }
-                    seen_stdin = true;
-                    continue;
-                }
-
-                if arg.contains('=') {
-                    continue;
-                }
-
-                paths.push(arg);
-            }
-
-            pcx.par_load_files(paths)
-        },
-        |_| {},
-    )?;
+    let control_flow = run_pipeline(compiler, load_inputs, |_| {})?;
     if control_flow.is_break() {
         return Ok(());
     }
@@ -73,6 +45,34 @@ fn run_default(compiler: &mut CompilerRef<'_>) -> Result {
         };
     crate::emit::emit_requested(compiler, bytecode_contracts, None, capture_debug_info)?;
     Ok(())
+}
+
+/// Loads the command-line inputs.
+///
+/// Arguments fall into three categories:
+/// - `stdin`: `-`, occurrences after the first are ignored
+/// - remappings: `[context:]prefix=path`, already parsed as part of `CompileOpts`
+/// - paths: everything else
+pub(crate) fn load_inputs(pcx: &mut ParsingContext<'_>) -> Result {
+    let mut seen_stdin = false;
+    let mut paths = Vec::new();
+    for arg in pcx.sess.opts.input.clone() {
+        if arg == "-" {
+            if !seen_stdin {
+                pcx.load_stdin()?;
+            }
+            seen_stdin = true;
+            continue;
+        }
+
+        if arg.contains('=') {
+            continue;
+        }
+
+        paths.push(arg);
+    }
+
+    pcx.par_load_files(paths)
 }
 
 pub(crate) fn run_pipeline(

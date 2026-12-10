@@ -36,6 +36,18 @@ address signer = ecrecover(digest, v, r, s);
 (bool ok, ) = address(0x08).staticcall(input); // pq-lint: disable-line
 ```
 
+## Command line
+
+```console
+$ solar pq-lint src/Wallet.sol
+$ solar pq-lint --disable pq-classical-precompile --deny-warnings src/*.sol
+```
+
+`pq-lint` takes the same options as a normal compile (remappings, `--base-path`,
+`--include-path`, ...). Only files named on the command line are reported on; their imports are
+analyzed but stay quiet. `--deny-warnings` makes the command exit non-zero when anything fires,
+for CI.
+
 ## Notes
 
 `pq-signature-library` matches on library and function names. A vendored copy that keeps the
@@ -68,7 +80,7 @@ verifier written against a draft that only checks the success flag accepts every
 If your target chain does ship one of these, check `returndatasize()` anyway and allow the lint
 for that call.
 
-## Use
+## Library use
 
 ```rust,ignore
 use solar_lint::{LintRunContext, run_lints};
