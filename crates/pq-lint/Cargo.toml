@@ -1,0 +1,25 @@
+[package]
+name = "solar-pq-lint"
+description = "Experimental lints that flag quantum-vulnerable signature checks in Solidity"
+publish = false
+
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+solar-interface.workspace = true
+solar-lint.workspace = true
+solar-sema.workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

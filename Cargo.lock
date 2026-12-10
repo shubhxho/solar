@@ -4864,6 +4864,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "solar-pq-lint"
+version = "0.3.1"
+dependencies = [
+ "solar-interface",
+ "solar-lint",
+ "solar-sema",
+]
+
+[[package]]
 name = "solar-sema"
 version = "0.3.1"
 dependencies = [
