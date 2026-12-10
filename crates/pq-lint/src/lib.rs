@@ -10,10 +10,15 @@
 
 mod lints;
 pub use lints::{
-    ALL_LINT_IDS, CLASSICAL_PRECOMPILE, DRAFT_PRECOMPILE, ECRECOVER, PqLint, SIGNATURE_LIBRARY,
+    ALL_LINT_IDS, ALL_LINTS, CLASSICAL_PRECOMPILE, DRAFT_PRECOMPILE, ECRECOVER, PqLint,
+    SIGNATURE_LIBRARY,
 };
 
 pub mod precompiles;
+pub mod sarif;
+
+mod policy;
+pub use policy::{PqLintConfig, UnknownLint};
 
 mod suite;
 pub use suite::{AllowAll, PqLintSuite};

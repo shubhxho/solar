@@ -1,6 +1,8 @@
 mod classical_precompile;
 mod draft_precompile;
 mod ecrecover;
+mod policy;
+mod sarif;
 mod signature_library;
 
 use solar_interface::{ColorChoice, Session};

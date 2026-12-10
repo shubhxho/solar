@@ -15,6 +15,7 @@ categories.workspace = true
 workspace = true
 
 [dependencies]
+serde_json.workspace = true
 solar-interface.workspace = true
 solar-lint.workspace = true
 solar-sema.workspace = true
