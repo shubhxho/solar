@@ -143,6 +143,29 @@ Coverage: `tests/ui/standard-json/codegen-error.jsonc`,
 `tests/ui/standard-json/debug/cli-flag-ignored/test.jsonc` and
 `tests/ui/standard-json/metadata/options/test.jsonc`.
 
+### JSON-006: Library deployment address in `immutableReferences`
+
+Status: intentional.
+
+Difference: for a library with at least one externally callable non-view
+function, `solar` reports the placeholder for the library's own deployment
+address under the key `"library_deploy_address"` in
+`evm.deployedBytecode.immutableReferences`, as `solc`'s via-IR pipeline does.
+Each `{"start": N, "length": 20}` entry gives a zero-based byte offset in the
+runtime bytecode template where the creation code patches the 20-byte
+deployment address to guard non-view functions against direct calls. Libraries
+without non-view external functions emit no `library_deploy_address` entry.
+`solc`'s legacy pipeline instead embeds a `PUSH20` at byte offset 1 and omits
+it from `immutableReferences`.
+
+Rationale: `library_deploy_address` is a supported artifact key. Reporting the
+exact offsets lets runtime bytecode verifiers substitute the library's actual
+deployment address at each reported range without assuming `solc` legacy's
+fixed offset-1 layout.
+
+Coverage: `tests/ui/standard-json/library-immutable-references/test.jsonc` and
+[#2852](https://github.com/paradigmxyz/solar/issues/2852).
+
 ## Import Resolution
 
 ### IMPORT-001: Files on disk are one source unit each
