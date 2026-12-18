@@ -1,0 +1,66 @@
+- ; === ROOT/tests/ui/codegen/evm-ir/peephole/max_word_run.evmir (before peephole) ===
++ ; === ROOT/tests/ui/codegen/evm-ir/peephole/max_word_run.evmir (after peephole) ===
+  @module max_word_run
+  bb0:
+    push 4
+    calldataload
+-   push 0
+    not
+-   eq
++   iszero
+    push 0
+    mstore
+    push 4
+    calldataload
+-   push 0
++   dup 1
+    not
+-   dup 2
+-   eq
++   iszero
+    push 32
+    mstore
+    pop
+    push 4
+    calldataload
+-   push 0
+-   not
++   push 1
+    dup 2
+-   sub
++   add
+    push 64
+    mstore
+    pop
+    push 4
+    calldataload
+-   push 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+-   eq
++   not
++   iszero
+    push 96
+    mstore
+    push 4
+    calldataload
+-   push 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+-   dup 2
+-   eq
++   dup 1
++   not
++   iszero
+    push 128
+    mstore
+    pop
+    push 4
+    calldataload
+    push 0
+    not
+    dup 1
+    eq
+    push 160
+    mstore
+    pop
+    push 192
+    push 0
+    return
+  

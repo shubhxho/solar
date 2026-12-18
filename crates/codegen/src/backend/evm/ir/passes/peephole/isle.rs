@@ -234,6 +234,68 @@ impl<'a> PeepContext<'a> {
         {
             return Some(Rewrite { skip: 5, edit: Edit::ConsumeStoredValue { depth: depth - 1 } });
         }
+        let target = self.target;
+        let not_iszero = target.opcode(NOT) + target.opcode(ISZERO);
+        // PUSH 0; NOT; EQ => NOT; ISZERO
+        if let Some([zero_idx, not_idx, eq_idx]) = self.unprotected_tail()
+            && self.instructions[zero_idx].concrete_immediate() == Some(U256::ZERO)
+            && self.instructions[not_idx].as_evm_opcode() == Some(NOT)
+            && self.instructions[eq_idx].as_evm_opcode() == Some(EQ)
+        {
+            let before = target.push(U256::ZERO) + target.opcode(NOT) + target.opcode(EQ);
+            if target.dominates(not_iszero, before) {
+                return Some(Rewrite { skip: 3, edit: Edit::NotIszero });
+            }
+        }
+        // PUSH MAX; EQ => NOT; ISZERO
+        if let Some([max_idx, eq_idx]) = self.unprotected_tail()
+            && self.instructions[max_idx].concrete_immediate() == Some(U256::MAX)
+            && self.instructions[eq_idx].as_evm_opcode() == Some(EQ)
+        {
+            let before = target.literal_push(U256::MAX) + target.opcode(EQ);
+            if target.dominates(not_iszero, before) {
+                return Some(Rewrite { skip: 2, edit: Edit::NotIszero });
+            }
+        }
+        let dup_not_iszero = target.dup() + not_iszero;
+        // PUSH 0; NOT; DUPn; EQ => DUP(n-1); NOT; ISZERO
+        if let Some([zero_idx, not_idx, dup_idx, eq_idx]) = self.unprotected_tail()
+            && self.instructions[zero_idx].concrete_immediate() == Some(U256::ZERO)
+            && self.instructions[not_idx].as_evm_opcode() == Some(NOT)
+            && let Some(StackOp::Dup(depth @ 2..=16)) = self.instructions[dup_idx].as_stack_op()
+            && self.instructions[eq_idx].as_evm_opcode() == Some(EQ)
+        {
+            let before =
+                target.push(U256::ZERO) + target.opcode(NOT) + target.dup() + target.opcode(EQ);
+            if target.dominates(dup_not_iszero, before) {
+                return Some(Rewrite { skip: 4, edit: Edit::DupNotIszero { depth: depth - 1 } });
+            }
+        }
+        // PUSH MAX; DUPn; EQ => DUP(n-1); NOT; ISZERO
+        if let Some([max_idx, dup_idx, eq_idx]) = self.unprotected_tail()
+            && self.instructions[max_idx].concrete_immediate() == Some(U256::MAX)
+            && let Some(StackOp::Dup(depth @ 2..=16)) = self.instructions[dup_idx].as_stack_op()
+            && self.instructions[eq_idx].as_evm_opcode() == Some(EQ)
+        {
+            let before = target.literal_push(U256::MAX) + target.dup() + target.opcode(EQ);
+            if target.dominates(dup_not_iszero, before) {
+                return Some(Rewrite { skip: 3, edit: Edit::DupNotIszero { depth: depth - 1 } });
+            }
+        }
+        // PUSH 0; NOT; DUPn; SUB => PUSH 1; DUPn; ADD
+        if let Some([zero_idx, not_idx, dup_idx, sub_idx]) = self.unprotected_tail()
+            && self.instructions[zero_idx].concrete_immediate() == Some(U256::ZERO)
+            && self.instructions[not_idx].as_evm_opcode() == Some(NOT)
+            && let Some(StackOp::Dup(depth @ 2..=16)) = self.instructions[dup_idx].as_stack_op()
+            && self.instructions[sub_idx].as_evm_opcode() == Some(SUB)
+        {
+            let before =
+                target.push(U256::ZERO) + target.opcode(NOT) + target.dup() + target.opcode(SUB);
+            let after = target.push(U256::ONE) + target.dup() + target.opcode(ADD);
+            if target.dominates(after, before) {
+                return Some(Rewrite { skip: 4, edit: Edit::DupAddOne { depth } });
+            }
+        }
         None
     }
 

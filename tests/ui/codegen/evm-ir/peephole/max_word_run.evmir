@@ -1,0 +1,78 @@
+//@ revisions: paris osaka
+//@ compile-flags: -Zevm-ir-pipeline=peephole
+//@[paris] compile-flags: --evm-version=paris
+//@[osaka] compile-flags: --evm-version=osaka
+//@ run-call: f(uint256)(uint256,uint256,uint256,uint256,uint256,uint256) 0 => 0, 0, 1, 0, 0, 1
+//@ run-call: f(uint256)(uint256,uint256,uint256,uint256,uint256,uint256) 41 => 0, 0, 42, 0, 0, 1
+//@ run-call: f(uint256)(uint256,uint256,uint256,uint256,uint256,uint256) 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe => 0, 0, 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff, 0, 0, 1
+//@ run-call: f(uint256)(uint256,uint256,uint256,uint256,uint256,uint256) 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff => 1, 1, 0, 1, 1, 1
+
+// Comparisons and subtraction against the all-ones word simplify without
+// materializing MAX: `x == MAX` becomes `~x == 0`, `DUPn; EQ` against MAX
+// becomes `DUP(n-1); NOT; ISZERO`, and `x - MAX` becomes `x + 1`. When
+// `DUP1` copies MAX itself, the DUP rules must not fire.
+@module max_word_run
+bb0:
+  // PUSH 0; NOT; EQ => NOT; ISZERO
+  push 4
+  calldataload
+  push 0
+  not
+  eq
+  push 0
+  mstore
+
+  // PUSH 0; NOT; DUP2; EQ => DUP1; NOT; ISZERO
+  push 4
+  calldataload
+  push 0
+  not
+  dup 2
+  eq
+  push 32
+  mstore
+  pop
+
+  // PUSH 0; NOT; DUP2; SUB => PUSH 1; DUP2; ADD
+  push 4
+  calldataload
+  push 0
+  not
+  dup 2
+  sub
+  push 64
+  mstore
+  pop
+
+  // PUSH MAX; EQ => NOT; ISZERO
+  push 4
+  calldataload
+  push 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+  eq
+  push 96
+  mstore
+
+  // PUSH MAX; DUP2; EQ => DUP1; NOT; ISZERO
+  push 4
+  calldataload
+  push 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+  dup 2
+  eq
+  push 128
+  mstore
+  pop
+
+  // DUP1 copies MAX itself (MAX == MAX => 1), must not rewrite to DUP0
+  push 4
+  calldataload
+  push 0
+  not
+  dup 1
+  eq
+  push 160
+  mstore
+  pop
+
+  push 192
+  push 0
+  return

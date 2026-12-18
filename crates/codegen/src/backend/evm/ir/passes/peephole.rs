@@ -354,6 +354,16 @@ enum Edit {
         opcode: u8,
     },
     ZeroLessIszero,
+    /// PUSH 0; NOT; EQ | PUSH MAX; EQ => NOT; ISZERO.
+    NotIszero,
+    /// PUSH 0; NOT; DUPn; EQ | PUSH MAX; DUPn; EQ => DUP(n-1); NOT; ISZERO.
+    DupNotIszero {
+        depth: u8,
+    },
+    /// PUSH 0; NOT; DUPn; SUB => PUSH 1; DUPn; ADD.
+    DupAddOne {
+        depth: u8,
+    },
     ReloadStoredValue,
     ConsumeStoredValue {
         depth: u8,
@@ -499,6 +509,40 @@ impl Edit {
                 let comparison = instructions.last_mut().expect("matched comparison");
                 overwrite(comparison, opcode);
                 fill_debug_gap(&mut comparison.metadata, &iszero.metadata);
+            }
+            Self::NotIszero => {
+                // not; iszero
+                // NOTE: `NOT` and `ISZERO` take the source context of the replaced `EQ`.
+                let mut iszero = instructions.pop().expect("matched EQ");
+                overwrite(&mut iszero, op::ISZERO);
+                let root = iszero.metadata.clone();
+                instructions.truncate(start);
+                instructions.push(not(&root));
+                instructions.push(iszero);
+            }
+            Self::DupNotIszero { depth } => {
+                // dup (n - 1); not; iszero
+                // NOTE: The replacement takes the source context of the replaced `EQ`.
+                let mut iszero = instructions.pop().expect("matched EQ");
+                overwrite(&mut iszero, op::ISZERO);
+                let root = iszero.metadata.clone();
+                instructions.truncate(start);
+                instructions
+                    .push(Instruction::stack_op(op::StackOp::Dup(depth)).with_debug_loc(&root));
+                instructions.push(not(&root));
+                instructions.push(iszero);
+            }
+            Self::DupAddOne { depth } => {
+                // push 1; dup n; add
+                // NOTE: The replacement takes the source context of the replaced `SUB`.
+                let mut add = instructions.pop().expect("matched SUB");
+                overwrite(&mut add, op::ADD);
+                let root = add.metadata.clone();
+                instructions.truncate(start);
+                instructions.push(Instruction::push_value(U256::ONE).with_debug_loc(&root));
+                instructions
+                    .push(Instruction::stack_op(op::StackOp::Dup(depth)).with_debug_loc(&root));
+                instructions.push(add);
             }
             Self::ZeroLessIszero => {
                 // PUSH 0; LT; ISZERO => ISZERO
