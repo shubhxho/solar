@@ -506,6 +506,25 @@ impl generated::Context for PeepContext<'_> {
         target.dominates(target.push(result), input).then_some(result)
     }
 
+    /// `PUSH 248; SHR => PUSH 0; BYTE` when `PUSH0; BYTE` dominates the shift.
+    fn high_byte(&mut self, _: Window) -> Option<()> {
+        let [shift_idx, shr_idx] = self.unprotected_tail()?;
+        if self.instructions[shr_idx].as_evm_opcode() != Some(SHR)
+            || !self.is_constant_source(shift_idx)
+        {
+            return None;
+        }
+        let (shift, shift_cost) = self.constant_operand(shift_idx)?;
+        if shift != U256::from(248) {
+            return None;
+        }
+        let target = self.target;
+        // PUSH 248; SHR => PUSH 0; BYTE
+        let before = shift_cost + target.opcode(SHR);
+        let after = target.push(U256::ZERO) + target.opcode(BYTE);
+        target.dominates(after, before).then_some(())
+    }
+
     /// The negated constant of `PUSH c; SWAP1; SUB`, when `materialize(-c); ADD` improves the
     /// objective.
     fn negated_subtrahend(&mut self, _: Window) -> Option<U256> {

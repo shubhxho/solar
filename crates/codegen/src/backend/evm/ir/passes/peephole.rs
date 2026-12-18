@@ -354,6 +354,8 @@ enum Edit {
         opcode: u8,
     },
     ZeroLessIszero,
+    /// PUSH 248; SHR => PUSH 0; BYTE.
+    HighByte,
     ReloadStoredValue,
     ConsumeStoredValue {
         depth: u8,
@@ -499,6 +501,16 @@ impl Edit {
                 let comparison = instructions.last_mut().expect("matched comparison");
                 overwrite(comparison, opcode);
                 fill_debug_gap(&mut comparison.metadata, &iszero.metadata);
+            }
+            Self::HighByte => {
+                // push 0; byte
+                // NOTE: The zero push takes the source context of the replaced `SHR`.
+                let mut byte = instructions.pop().expect("matched SHR");
+                overwrite(&mut byte, op::BYTE);
+                let root = byte.metadata.clone();
+                instructions.truncate(start);
+                instructions.push(Instruction::push_value(U256::ZERO).with_debug_loc(&root));
+                instructions.push(byte);
             }
             Self::ZeroLessIszero => {
                 // PUSH 0; LT; ISZERO => ISZERO

@@ -1,0 +1,22 @@
+- ; === ROOT/tests/ui/codegen/evm-ir/peephole/high_byte_run.evmir (before peephole) ===
++ ; === ROOT/tests/ui/codegen/evm-ir/peephole/high_byte_run.evmir (after peephole) ===
+  @module high_byte_run
+  bb0:
+    push 4
+    calldataload
+-   push 248
+-   shr
++   push 0
++   byte
+    push 0
+    mstore
+    push 4
+    calldataload
+    push 240
+    shr
+    push 32
+    mstore
+    push 64
+    push 0
+    return
+  

@@ -44,6 +44,7 @@
   (MergeSwapPop)
   (InvertComparison (value U256) (opcode u8))
   (ZeroLessIszero)
+  (HighByte)
   (ReloadStoredValue)
   (DropNonzeroTest)
   (EqIszeroJumpi)
@@ -90,6 +91,9 @@
 ;; `PUSH x; unary_op => materialize(unary_op(x))`, when bytes and gas improve.
 (decl fold_unary_constant (U256) Window)
 (extern extractor fold_unary_constant fold_unary_constant)
+;; `PUSH 248; SHR => PUSH 0; BYTE`, when `PUSH0; BYTE` dominates in gas and bytes.
+(decl high_byte () Window)
+(extern extractor high_byte high_byte)
 ;; `PUSH c; SWAP1; SUB`, when `materialize(-c); ADD` is cheaper, giving `-c`.
 (decl negated_subtrahend (U256) Window)
 (extern extractor negated_subtrahend negated_subtrahend)
@@ -198,6 +202,9 @@
 
 ;; PUSH 0; PUSH block; JUMPI => empty
 (rule 283 (peep_op (untaken_jump)) (rewrite 3 (Edit.Keep 0)))
+
+;; PUSH 248; SHR => PUSH 0; BYTE
+(rule 281 (peep_op (high_byte)) (rewrite 2 (Edit.HighByte)))
 
 ;; `PUSH x POP -> ∅`.
 (rule 280 (peep_pop (last2 (any_push) (opcode $POP))) (rewrite 2 (Edit.Keep 0)))
