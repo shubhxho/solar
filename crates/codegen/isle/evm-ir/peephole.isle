@@ -34,6 +34,7 @@
   (ShiftPairMask)
   (DropDiscardedSwap)
   (FoldConstants (value U256))
+  (FoldChainedConstant (value U256) (opcode u8))
   (AddNegated (value U256))
   (RemoveFirstKeepOne)
   (RemoveFirstKeepTwo)
@@ -90,6 +91,9 @@
 ;; `PUSH x; unary_op => materialize(unary_op(x))`, when bytes and gas improve.
 (decl fold_unary_constant (U256) Window)
 (extern extractor fold_unary_constant fold_unary_constant)
+;; `PUSH c1; op1; PUSH c2; op2 => materialize(c); op`, when bytes and gas improve.
+(decl fold_chained_constants (U256 u8) Window)
+(extern extractor fold_chained_constants fold_chained_constants)
 ;; `PUSH c; SWAP1; SUB`, when `materialize(-c); ADD` is cheaper, giving `-c`.
 (decl negated_subtrahend (U256) Window)
 (extern extractor negated_subtrahend negated_subtrahend)
@@ -198,6 +202,10 @@
 
 ;; PUSH 0; PUSH block; JUMPI => empty
 (rule 283 (peep_op (untaken_jump)) (rewrite 3 (Edit.Keep 0)))
+
+;; PUSH c1; op1; PUSH c2; op2 => materialize(c); op
+(rule 282 (peep_op (fold_chained_constants value opcode))
+         (rewrite 4 (Edit.FoldChainedConstant value opcode)))
 
 ;; `PUSH x POP -> ∅`.
 (rule 280 (peep_pop (last2 (any_push) (opcode $POP))) (rewrite 2 (Edit.Keep 0)))

@@ -1,0 +1,97 @@
+//@ revisions: paris osaka
+//@ compile-flags: -Zevm-ir-pipeline=peephole
+//@[paris] compile-flags: --evm-version=paris
+//@[osaka] compile-flags: --evm-version=osaka
+//@ run-call: f(uint256)(uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256) 10 => 202, 70, 120, 60, 10, 80, 0, 1
+//@ run-call: f(uint256)(uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256) 0 => 192, 80, 130, 50, 0, 0, 0, 0
+//@ run-call: f(uint256)(uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256) 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff => 191, 81, 131, 49, 15, 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff8, 0, 0
+
+// Chained constant binary operations on the same stack word fold into a single
+// constant operation when the combined form dominates. Shifts whose counts sum
+// to 256 or more are left untouched so they cannot wrap or fold into an invalid
+// shift count.
+@module chained_constants_run
+bb0:
+  // (x + 32) + 160 => x + 192
+  push 4
+  calldataload
+  push 32
+  add
+  push 160
+  add
+  push 0
+  mstore
+
+  // 100 - (x + 20) => 80 - x
+  push 4
+  calldataload
+  push 20
+  add
+  push 100
+  sub
+  push 32
+  mstore
+
+  // (100 - x) + 30 => 130 - x
+  push 4
+  calldataload
+  push 100
+  sub
+  push 30
+  add
+  push 64
+  mstore
+
+  // 80 - (30 - x) => x + 50
+  push 4
+  calldataload
+  push 30
+  sub
+  push 80
+  sub
+  push 96
+  mstore
+
+  // (x & 0xff) & 0x0f => x & 0x0f
+  push 4
+  calldataload
+  push 0xff
+  and
+  push 0x0f
+  and
+  push 128
+  mstore
+
+  // (x << 1) << 2 => x << 3
+  push 4
+  calldataload
+  push 1
+  shl
+  push 2
+  shl
+  push 160
+  mstore
+
+  // (x >> 200) >> 100 must not fold because 200 + 100 >= 256
+  push 4
+  calldataload
+  push 200
+  shr
+  push 100
+  shr
+  push 192
+  mstore
+
+  // (x + 5) == 15 => x == 10
+  push 4
+  calldataload
+  push 5
+  add
+  push 15
+  eq
+  push 224
+  mstore
+
+  push 256
+  push 0
+  return

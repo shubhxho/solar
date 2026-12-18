@@ -506,6 +506,63 @@ impl generated::Context for PeepContext<'_> {
         target.dominates(target.push(result), input).then_some(result)
     }
 
+    /// Two consecutive binary operations with constant operands on the same stack word,
+    /// when materializing the combined constant and one operation is a Pareto improvement.
+    fn fold_chained_constants(&mut self, _: Window) -> Option<(U256, u8)> {
+        let [c1_idx, op1_idx, c2_idx, op2_idx] = self.unprotected_tail()?;
+        let op1 = self.instructions[op1_idx].as_evm_opcode()?;
+        let op2 = self.instructions[op2_idx].as_evm_opcode()?;
+        if !matches!(
+            (op1, op2),
+            (ADD | SUB, ADD | SUB | EQ)
+                | (MUL, MUL)
+                | (AND, AND)
+                | (OR, OR)
+                | (XOR, XOR | EQ)
+                | (SHL, SHL)
+                | (SHR, SHR)
+                | (SAR, SAR)
+        ) {
+            return None;
+        }
+        if ![c1_idx, c2_idx].into_iter().all(|index| self.is_constant_source(index)) {
+            return None;
+        }
+        let (c1, cost1) = self.constant_operand(c1_idx)?;
+        let (c2, cost2) = self.constant_operand(c2_idx)?;
+        let (combined, new_op) = match (op1, op2) {
+            (ADD, ADD) => (c1.wrapping_add(c2), ADD),
+            (ADD, SUB) => (c2.wrapping_sub(c1), SUB),
+            (SUB, ADD) => (c1.wrapping_add(c2), SUB),
+            (SUB, SUB) => (c2.wrapping_sub(c1), ADD),
+            (MUL, MUL) => (c1.wrapping_mul(c2), MUL),
+            (AND, AND) => (c1 & c2, AND),
+            (OR, OR) => (c1 | c2, OR),
+            (XOR, XOR) => (c1 ^ c2, XOR),
+            (SHL, SHL) | (SHR, SHR) => {
+                let sum = c1.saturating_add(c2);
+                if sum >= U256::from(256) {
+                    return None;
+                }
+                (sum, op1)
+            }
+            (SAR, SAR) => (c1.saturating_add(c2).min(U256::from(255)), SAR),
+            (ADD, EQ) => (c2.wrapping_sub(c1), EQ),
+            (SUB, EQ) => (c1.wrapping_sub(c2), EQ),
+            (XOR, EQ) => (c1 ^ c2, EQ),
+            _ => return None,
+        };
+        let target = self.target;
+        // The matched window grows the stack by at most one word; reject recipes that need more.
+        if ImmediateMaterialization::new(target.evm_version(), combined).stack_peak() > 1 {
+            return None;
+        }
+        // PUSH c1; op1; PUSH c2; op2 => materialize(combined); new_op
+        let before = cost1 + target.opcode(op1) + cost2 + target.opcode(op2);
+        let after = target.push(combined) + target.opcode(new_op);
+        target.dominates(after, before).then_some((combined, new_op))
+    }
+
     /// The negated constant of `PUSH c; SWAP1; SUB`, when `materialize(-c); ADD` improves the
     /// objective.
     fn negated_subtrahend(&mut self, _: Window) -> Option<U256> {

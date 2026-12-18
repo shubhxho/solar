@@ -1,0 +1,79 @@
+- ; === ROOT/tests/ui/codegen/evm-ir/peephole/chained_constants_run.evmir (before peephole) ===
++ ; === ROOT/tests/ui/codegen/evm-ir/peephole/chained_constants_run.evmir (after peephole) ===
+  @module chained_constants_run
+  bb0:
+    push 4
+    calldataload
+-   push 32
++   push 192
+    add
+-   push 160
+-   add
+    push 0
+    mstore
+    push 4
+    calldataload
+-   push 20
+-   add
+-   push 100
++   push 80
+    sub
+    push 32
+    mstore
+    push 4
+    calldataload
+-   push 100
++   push 130
+    sub
+-   push 30
+-   add
+    push 64
+    mstore
+    push 4
+    calldataload
+-   push 30
+-   sub
+-   push 80
+-   sub
++   push 50
++   add
+    push 96
+    mstore
+    push 4
+    calldataload
+-   push 255
+-   and
+    push 15
+    and
+    push 128
+    mstore
+    push 4
+    calldataload
+-   push 1
++   push 3
+    shl
+-   push 2
+-   shl
+    push 160
+    mstore
+    push 4
+    calldataload
+    push 200
+    shr
+    push 100
+    shr
+    push 192
+    mstore
+    push 4
+    calldataload
+-   push 5
+-   add
+-   push 15
++   push 10
+    eq
+    push 224
+    mstore
+    push 256
+    push 0
+    return
+  

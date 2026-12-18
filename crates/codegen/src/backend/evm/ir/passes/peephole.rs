@@ -345,6 +345,11 @@ enum Edit {
     FoldConstants {
         value: U256,
     },
+    /// Replace two chained constant binary operations with one combined constant operation.
+    FoldChainedConstant {
+        value: U256,
+        opcode: u8,
+    },
     /// PUSH c; SWAP1; SUB => materialize(-c); ADD.
     AddNegated {
         value: U256,
@@ -420,6 +425,17 @@ impl Edit {
                 let context = instructions.last().unwrap().metadata.clone();
                 instructions.truncate(start);
                 materialize_immediate(instructions, target.evm_version(), value, &context);
+            }
+            Self::FoldChainedConstant { value, opcode } => {
+                // materialize(value); opcode
+                // NOTE: The materialized constant takes the source context of the root operation,
+                // which the new opcode replaces. Removed operand locations drop.
+                let mut op_inst = instructions.pop().expect("matched chained op");
+                overwrite(&mut op_inst, opcode);
+                let root = op_inst.metadata.clone();
+                instructions.truncate(start);
+                materialize_immediate(instructions, target.evm_version(), value, &root);
+                instructions.push(op_inst);
             }
             Self::AddNegated { value } => {
                 // push -c; add
